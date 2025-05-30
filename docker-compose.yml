@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  brighton-hove-bot:
+    build: .
+    container_name: brighton-hove-discord-bot
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/London
+    env_file:
+      - .env
+    volumes:
+      # Optional: Mount a logs directory if you add file logging
+      - ./logs:/app/logs
+    networks:
+      - bot-network
+    
+    # Optional health check override
+    healthcheck:
+      test: ["CMD", "node", "-e", "console.log('Health check passed')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  bot-network:
+    driver: bridge
+
+# Optional: Add logging configuration
+logging:
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3" 

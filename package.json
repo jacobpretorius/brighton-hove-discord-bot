@@ -1,0 +1,29 @@
+{
+  "name": "brighton-hove-discord-bot",
+  "version": "1.0.0",
+  "description": "Discord bot for posting weekly gig summaries from Brighton & Hove venue websites",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "docker:build": "docker build -t brighton-hove-bot .",
+    "docker:run": "docker run --env-file .env brighton-hove-bot"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "dependencies": {
+    "discord.js": "^14.14.1",
+    "axios": "^1.6.2",
+    "cheerio": "^1.0.0-rc.12",
+    "node-cron": "^3.0.3",
+    "moment": "^2.29.4",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "keywords": ["discord", "bot", "brighton", "hove", "gigs", "events"],
+  "author": "Your Name",
+  "license": "MIT"
+} 
