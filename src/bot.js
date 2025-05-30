@@ -1,4 +1,4 @@
-const { Client, GatewayIntentBits } = require('discord.js');
+const { Client, GatewayIntentBits, Partials } = require('discord.js');
 const cron = require('node-cron');
 const { config } = require('./config');
 const GigParser = require('./gigParser');
@@ -12,6 +12,10 @@ class BrightonHoveBot {
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.DirectMessages,
+      ],
+      partials: [
+        Partials.Channel,
+        Partials.Message,
       ]
     });
 
@@ -34,8 +38,15 @@ class BrightonHoveBot {
     this.client.on('messageCreate', async (message) => {
       if (message.author.bot) return;
       
-      // Handle direct messages - only process if guildId is null (DM)
+      // Handle direct messages
       if (message.guildId === null) {
+        // Check for !gigs command in DMs first
+        if (message.content.startsWith('!gigs')) {
+          await this.handleGigsCommand(message);
+          return;
+        }
+        
+        // Default DM response
         await message.reply('Have you seen Dan Lester?');
         return;
       }
@@ -122,10 +133,6 @@ class BrightonHoveBot {
       if (gigData.success) {
         const embeds = this.formatter.formatWeeklyGigSummary(gigData);
         await loadingMessage.edit({ content: '', embeds });
-        
-        if (config.debug) {
-          console.log(`Manual gigs command executed by ${message.author.tag}`);
-        }
       } else {
         const errorEmbeds = this.formatter.createErrorEmbed(gigData.error);
         await loadingMessage.edit({ content: '', embeds: errorEmbeds });

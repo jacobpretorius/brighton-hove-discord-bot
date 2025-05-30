@@ -26,7 +26,7 @@ class DiscordFormatter {
       .setColor(0x5865F2)
       .setTimestamp()
       .setFooter({ 
-        text: `Last updated • Found ${totalFound} total gigs on site`,
+        text: `Found ${totalFound} total gigs • Thank you ${config.website.url}`,
         iconURL: 'https://cdn.discordapp.com/embed/avatars/0.png'
       });
 
@@ -41,9 +41,20 @@ class DiscordFormatter {
           value: fieldValue,
           inline: false
         });
+      } else {
+        // Split into multiple fields
+        const parts = this.splitFieldValue(fieldValue);
+        parts.forEach((part, index) => {
+          const fieldName = index === 0 ? `📅 ${dateGigs[0].dateString}` : `📅 ${dateGigs[0].dateString} (cont.)`;
+          embed.addFields({
+            name: fieldName,
+            value: part,
+            inline: false
+          });
+        });
       }
     });
-
+    
     return [embed];
   }
 
@@ -63,14 +74,14 @@ class DiscordFormatter {
 
   formatGigsForDate(gigs) {
     return gigs.map(gig => {
-      const venue = `**${gig.location}**`;
-      const title = gig.title;
-      const link = gig.link ? `[Details](${gig.link})` : '';
+      const artist = `**${gig.title}**`;
+      const venue = gig.location;
+      const link = gig.link ? `[link](${gig.link})` : '';
       
       if (link) {
-        return `${venue}: ${title} • ${link}`;
+        return `${artist} at ${venue} • ${link}`;
       } else {
-        return `${venue}: ${title}`;
+        return `${artist} at ${venue}`;
       }
     }).join('\n');
   }
@@ -80,10 +91,6 @@ class DiscordFormatter {
     const countText = `Found **${currentWeekCount}** gigs this week`;
     
     let description = `${weekText}\n${countText}`;
-    
-    if (currentWeekCount > 0) {
-      description += '\n\n*Click "Details" links for tickets and more info*';
-    }
     
     return description;
   }
@@ -156,10 +163,39 @@ class DiscordFormatter {
       const date = gig.dateString;
       const venue = gig.location;
       const title = gig.title;
-      const link = gig.link ? ` • [Details](${gig.link})` : '';
+      const link = gig.link ? ` • [link](${gig.link})` : '';
       
       return `**${number}.** ${date}\n${venue}: ${title}${link}`;
     }).join('\n\n');
+  }
+
+  splitFieldValue(fieldValue) {
+    const lines = fieldValue.split('\n');
+    const parts = [];
+    let currentPart = '';
+    
+    for (const line of lines) {
+      // Check if adding this line would exceed the limit
+      const testLength = currentPart.length + (currentPart ? 1 : 0) + line.length; // +1 for newline
+      
+      if (testLength <= this.maxFieldLength) {
+        if (currentPart) currentPart += '\n';
+        currentPart += line;
+      } else {
+        // Save current part and start a new one
+        if (currentPart) {
+          parts.push(currentPart);
+        }
+        currentPart = line;
+      }
+    }
+    
+    // Add the last part
+    if (currentPart) {
+      parts.push(currentPart);
+    }
+    
+    return parts;
   }
 }
 

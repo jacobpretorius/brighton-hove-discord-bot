@@ -86,19 +86,36 @@ class GigParser {
 
   parseGigData(dateText, title, location, link) {
     try {
-      // Parse the date - handle formats like "27 May", "27 May 2024", etc.
+      // Always use moment to get current year - no hardcoding
       const currentYear = moment().year();
       let gigDate;
       
+      // Try multiple date formats to be more robust
+      const formats = [
+        'DD MMM YYYY',
+        'DD MMM',
+        'D MMM YYYY', 
+        'D MMM',
+        'DD MMMM YYYY',
+        'DD MMMM',
+        'D MMMM YYYY',
+        'D MMMM'
+      ];
+      
+      // If date already includes year, use it as-is
       if (dateText.includes(currentYear.toString())) {
-        gigDate = moment(dateText, 'DD MMM YYYY');
+        gigDate = moment(dateText, formats, true);
       } else {
-        // Assume current year if not specified
-        gigDate = moment(`${dateText} ${currentYear}`, 'DD MMM YYYY');
-        
-        // If the date is in the past, assume it's next year
-        if (gigDate.isBefore(moment(), 'day')) {
-          gigDate = moment(`${dateText} ${currentYear + 1}`, 'DD MMM YYYY');
+        // If no year specified, assume current year from moment
+        gigDate = moment(`${dateText} ${currentYear}`, formats, true);
+      }
+      
+      // If still invalid, try lenient parse 
+      if (!gigDate.isValid()) {
+        gigDate = moment(dateText);
+        // Only adjust year if the parsed date is valid but wrong year
+        if (gigDate.isValid() && gigDate.year() !== currentYear) {
+          gigDate.year(currentYear);
         }
       }
       
@@ -122,22 +139,14 @@ class GigParser {
   }
 
   filterCurrentWeekGigs(gigs) {
-    const startOfWeek = moment().startOf('week');
-    const endOfWeek = moment().endOf('week');
+    const startOfWeek = moment().startOf('isoWeek');
+    const endOfWeek = moment().endOf('isoWeek');
     
     const currentWeekGigs = gigs.filter(gig => {
       return gig.date.isBetween(startOfWeek, endOfWeek, 'day', '[]');
     });
     
-    // Sort by date
-    currentWeekGigs.sort((a, b) => a.date.diff(b.date));
-    
-    if (config.debug) {
-      console.log(`Filtered to ${currentWeekGigs.length} gigs for current week`);
-      console.log(`Week range: ${startOfWeek.format('DD MMM')} - ${endOfWeek.format('DD MMM')}`);
-    }
-    
-    return currentWeekGigs;
+    return currentWeekGigs.sort((a, b) => a.date.diff(b.date));
   }
 
   async getCurrentWeekGigs() {
@@ -151,8 +160,8 @@ class GigParser {
         gigs: currentWeekGigs,
         totalFound: allGigs.length,
         weekRange: {
-          start: moment().startOf('week').format('DD MMM'),
-          end: moment().endOf('week').format('DD MMM'),
+          start: moment().startOf('isoWeek').format('DD MMM'),
+          end: moment().endOf('isoWeek').format('DD MMM'),
         },
       };
     } catch (error) {
