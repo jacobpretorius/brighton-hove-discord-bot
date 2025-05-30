@@ -34,9 +34,15 @@ class BrightonHoveBot {
     this.client.on('messageCreate', async (message) => {
       if (message.author.bot) return;
       
-      // Handle direct messages
-      if (message.channel.type === 1) {
+      // Handle direct messages - only process if guildId is null (DM)
+      if (message.guildId === null) {
         await message.reply('Have you seen Dan Lester?');
+        return;
+      }
+      
+      // Handle !gigs command in guild channels
+      if (message.content.startsWith('!gigs')) {
+        await this.handleGigsCommand(message);
       }
     });
 
@@ -104,6 +110,29 @@ class BrightonHoveBot {
       }
     } catch (error) {
       console.error('❌ Error posting weekly gigs:', error);
+    }
+  }
+
+  async handleGigsCommand(message) {
+    try {
+      const loadingMessage = await message.reply('🔍 Fetching this week\'s gigs...');
+      
+      const gigData = await this.gigParser.getCurrentWeekGigs();
+      
+      if (gigData.success) {
+        const embeds = this.formatter.formatWeeklyGigSummary(gigData);
+        await loadingMessage.edit({ content: '', embeds });
+        
+        if (config.debug) {
+          console.log(`Manual gigs command executed by ${message.author.tag}`);
+        }
+      } else {
+        const errorEmbeds = this.formatter.createErrorEmbed(gigData.error);
+        await loadingMessage.edit({ content: '', embeds: errorEmbeds });
+      }
+    } catch (error) {
+      console.error('Error handling gigs command:', error);
+      await message.reply('❌ Sorry, something went wrong while fetching the gigs.');
     }
   }
 
