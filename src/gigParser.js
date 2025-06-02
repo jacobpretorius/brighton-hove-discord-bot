@@ -9,26 +9,50 @@ class GigParser {
   }
 
   async fetchWebsiteContent() {
-    try {
-      const response = await axios.get(config.website.url, {
-        headers: {
-          'User-Agent': this.userAgent,
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.5',
-          'Accept-Encoding': 'gzip, deflate',
-          'Connection': 'keep-alive',
-        },
-        timeout: 10000,
-      });
-      
-      if (config.debug) {
-        console.log('Website fetch successful, content length:', response.data.length);
+    const maxRetries = 2;
+    const timeout = 30000; // 30 seconds
+    
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        if (config.debug && attempt > 0) {
+          console.log(`Retrying website fetch (attempt ${attempt + 1}/${maxRetries + 1})...`);
+        }
+        
+        const response = await axios.get(config.website.url, {
+          headers: {
+            'User-Agent': this.userAgent,
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Accept-Encoding': 'gzip, deflate',
+            'Connection': 'keep-alive',
+          },
+          timeout: timeout,
+        });
+        
+        if (config.debug) {
+          console.log('Website fetch successful, content length:', response.data.length);
+        }
+        
+        return response.data;
+      } catch (error) {
+        const isLastAttempt = attempt === maxRetries;
+        
+        if (config.debug) {
+          console.log(`Website fetch attempt ${attempt + 1} failed:`, error.message);
+        }
+        
+        if (isLastAttempt) {
+          console.error('Error fetching website after retries:', error.message);
+          throw new Error(`Failed to fetch website after ${maxRetries + 1} attempts: ${error.message}`);
+        }
+        
+        // Wait before retrying (exponential backoff: 2 seconds, then 4 seconds)
+        const delay = Math.pow(2, attempt + 1) * 1000;
+        if (config.debug) {
+          console.log(`Waiting ${delay}ms before retry...`);
+        }
+        await new Promise(resolve => setTimeout(resolve, delay));
       }
-      
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching website:', error.message);
-      throw new Error(`Failed to fetch website: ${error.message}`);
     }
   }
 
