@@ -26,7 +26,7 @@ class DiscordFormatter {
       .setColor(0x5865F2)
       .setTimestamp()
       .setFooter({ 
-        text: `Found ${totalFound} total gigs • Thank you ${config.website.url}`,
+        text: `Found ${totalFound} total gigs • Source ${config.website.url}`,
         iconURL: 'https://cdn.discordapp.com/embed/avatars/0.png'
       });
 
