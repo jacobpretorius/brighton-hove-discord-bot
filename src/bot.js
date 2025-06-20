@@ -118,7 +118,7 @@ class BrightonHoveBot {
     try {
       const loadingMessage = await message.reply('🔍 Fetching this week\'s gigs...');
       
-      const gigData = await this.gigParser.getCurrentWeekGigs();
+      const gigData = await this.gigParser.getCurrentWeekGigs({ fromToday: true });
       
       if (gigData.success) {
         const embeds = this.formatter.formatWeeklyGigSummary(gigData);

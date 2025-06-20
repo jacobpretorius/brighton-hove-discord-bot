@@ -200,18 +200,18 @@ class GigParser {
     }
   }
 
-  filterCurrentWeekGigs(gigs) {
-    const startOfWeek = moment().startOf('isoWeek');
+  filterCurrentWeekGigs(gigs, fromToday = false) {
+    const startDate = fromToday ? moment().startOf('day') : moment().startOf('isoWeek');
     const endOfWeek = moment().endOf('isoWeek');
     
     const currentWeekGigs = gigs.filter(gig => {
-      return gig.date.isBetween(startOfWeek, endOfWeek, 'day', '[]');
+      return gig.date.isBetween(startDate, endOfWeek, 'day', '[]');
     });
     
     return currentWeekGigs.sort((a, b) => a.date.diff(b.date));
   }
 
-  async getCurrentWeekGigs() {
+  async getCurrentWeekGigs(options = { fromToday: false }) {
     try {
       const [rivalcultsResult, brightonGigsResult] = await Promise.allSettled([
         this.fetchRivalCultsHTML(),
@@ -233,14 +233,16 @@ class GigParser {
       }
       
       const allGigs = this.mergeGigs(rivalcultsGigs, brightonGigsGigs);
-      const currentWeekGigs = this.filterCurrentWeekGigs(allGigs);
+      const currentWeekGigs = this.filterCurrentWeekGigs(allGigs, options.fromToday);
       
+      const weekRangeStart = options.fromToday ? moment() : moment().startOf('isoWeek');
+
       return {
         success: true,
         gigs: currentWeekGigs,
         totalFound: allGigs.length,
         weekRange: {
-          start: moment().startOf('isoWeek').format('DD MMM'),
+          start: weekRangeStart.format('DD MMM'),
           end: moment().endOf('isoWeek').format('DD MMM'),
         },
       };
