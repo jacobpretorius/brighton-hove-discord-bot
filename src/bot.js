@@ -83,17 +83,7 @@ class BrightonHoveBot {
       timezone: config.schedule.timezone
     });
 
-    console.log(`📅 Next scheduled post: ${this.getNextScheduledTime()}`);
-  }
-
-  getNextScheduledTime() {
-    try {
-      const cronParser = require('node-cron');
-      // This is a simple approximation - in production you might want a more sophisticated cron parser
-      return 'Next Monday at 12:00 PM';
-    } catch (error) {
-      return 'Unknown';
-    }
+    console.log(`📅 Next scheduled post: ${config.schedule.cron}`);
   }
 
   async postWeeklyGigs() {

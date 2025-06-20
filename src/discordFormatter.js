@@ -26,7 +26,7 @@ class DiscordFormatter {
       .setColor(0x5865F2)
       .setTimestamp()
       .setFooter({ 
-        text: `Found ${totalFound} total gigs • Source ${config.website.url}`,
+        text: `Source: rivalcults.com & brightongigs.uk`,
         iconURL: 'https://cdn.discordapp.com/embed/avatars/0.png'
       });
 
@@ -88,7 +88,7 @@ class DiscordFormatter {
 
   createWeekSummaryDescription(weekRange, currentWeekCount, totalFound) {
     const weekText = `**Week of ${weekRange.start} - ${weekRange.end}**`;
-    const countText = `Found **${currentWeekCount}** gigs this week`;
+    const countText = `Found **${currentWeekCount +1}** gigs this week`;
     
     let description = `${weekText}\n${countText}`;
     

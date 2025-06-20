@@ -6,8 +6,13 @@ const config = {
     channelId: process.env.DISCORD_CHANNEL_ID,
   },
   
-  website: {
-    url: process.env.SOURCE_WEBSITE_URL,
+  sources: {
+    rivalCults: {
+      url: process.env.SOURCE_RIVALCULTS_URL,
+    },
+    brightonGigs: {
+      url: process.env.SOURCE_BRIGHTONGIGS_JSON,
+    }
   },
   
   schedule: {
@@ -20,7 +25,12 @@ const config = {
 
 // Validate required environment variables
 function validateConfig() {
-  const required = ['DISCORD_TOKEN', 'DISCORD_CHANNEL_ID', 'SOURCE_WEBSITE_URL'];
+  const required = [
+    'DISCORD_TOKEN', 
+    'DISCORD_CHANNEL_ID', 
+    'SOURCE_RIVALCULTS_URL',
+    'SOURCE_BRIGHTONGIGS_JSON'
+  ];
   const missing = required.filter(key => !process.env[key]);
   
   if (missing.length > 0) {
