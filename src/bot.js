@@ -100,7 +100,9 @@ class BrightonHoveBot {
       
       if (gigData.success) {
         const embeds = this.formatter.formatWeeklyGigSummary(gigData);
-        await channel.send({ embeds });
+        for (const embed of embeds) {
+          await channel.send({ embeds: [embed] });
+        }
         
         console.log(`✅ Posted weekly gigs summary (${gigData.gigs.length} gigs found)`);
       } else {
@@ -122,7 +124,19 @@ class BrightonHoveBot {
       
       if (gigData.success) {
         const embeds = this.formatter.formatWeeklyGigSummary(gigData);
-        await loadingMessage.edit({ content: '', embeds });
+        
+        // Edit the original message with the first embed
+        if (embeds.length > 0) {
+          await loadingMessage.edit({ content: '', embeds: [embeds.shift()] });
+        } else {
+          await loadingMessage.edit({ content: 'No gigs found for the upcoming week.', embeds: [] });
+          return;
+        }
+        
+        // Send the rest of the embeds as separate messages
+        for (const embed of embeds) {
+          await message.channel.send({ embeds: [embed] });
+        }
       } else {
         const errorEmbeds = this.formatter.createErrorEmbed(gigData.error);
         await loadingMessage.edit({ content: '', embeds: errorEmbeds });

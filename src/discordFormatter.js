@@ -7,6 +7,7 @@ class DiscordFormatter {
     this.maxFieldLength = 1024;
     this.maxDescriptionLength = 4096;
     this.maxFieldsPerEmbed = 25;
+    this.maxEmbedSize = 5000; // Leave a small buffer
   }
 
   formatWeeklyGigSummary(gigData) {
@@ -16,46 +17,34 @@ class DiscordFormatter {
       return this.createNoGigsEmbed(weekRange);
     }
 
-    // Group gigs by date
     const gigsByDate = this.groupGigsByDate(gigs);
-    
-    // Create main embed
-    const embed = new EmbedBuilder()
+    const embeds = [];
+
+    // Create a main summary embed
+    const summaryEmbed = new EmbedBuilder()
       .setTitle('🎵 This Week\'s Gigs in Brighton & Hove')
       .setDescription(this.createWeekSummaryDescription(weekRange, gigs.length, totalFound))
       .setColor(0x5865F2)
       .setTimestamp()
-      .setFooter({ 
-        text: `Source: rivalcults.com & brightongigs.uk`,
+      .setFooter({
+        text: `Found ${gigs.length} gigs this week • Source: rivalcults.com & brightongigs.uk`,
         iconURL: 'https://cdn.discordapp.com/embed/avatars/0.png'
       });
+    
+    embeds.push(summaryEmbed);
 
-    // Add fields for each date
+    // Create one embed for each day
     Object.keys(gigsByDate).forEach(dateKey => {
       const dateGigs = gigsByDate[dateKey];
-      const fieldValue = this.formatGigsForDate(dateGigs);
+      const dayEmbed = new EmbedBuilder()
+        .setTitle(`📅 ${dateGigs[0].dateString}`)
+        .setColor(0x5865F2)
+        .setDescription(this.formatGigsForDate(dateGigs));
       
-      if (fieldValue.length <= this.maxFieldLength) {
-        embed.addFields({
-          name: `📅 ${dateGigs[0].dateString}`,
-          value: fieldValue,
-          inline: false
-        });
-      } else {
-        // Split into multiple fields
-        const parts = this.splitFieldValue(fieldValue);
-        parts.forEach((part, index) => {
-          const fieldName = index === 0 ? `📅 ${dateGigs[0].dateString}` : `📅 ${dateGigs[0].dateString} (cont.)`;
-          embed.addFields({
-            name: fieldName,
-            value: part,
-            inline: false
-          });
-        });
-      }
+      embeds.push(dayEmbed);
     });
     
-    return [embed];
+    return embeds;
   }
 
   groupGigsByDate(gigs) {
@@ -88,7 +77,7 @@ class DiscordFormatter {
 
   createWeekSummaryDescription(weekRange, currentWeekCount, totalFound) {
     const weekText = `**Week of ${weekRange.start} - ${weekRange.end}**`;
-    const countText = `Found **${currentWeekCount +1}** gigs this week`;
+    const countText = `Found **${currentWeekCount}** gigs this week`;
     
     let description = `${weekText}\n${countText}`;
     
