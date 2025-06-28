@@ -7,11 +7,8 @@ const config = {
   },
   
   sources: {
-    rivalCults: {
-      url: process.env.SOURCE_RIVALCULTS_URL,
-    },
-    brightonGigs: {
-      url: process.env.SOURCE_BRIGHTONGIGS_JSON,
+    brightonUnderground: {
+      url: process.env.SOURCE_BRIGHTONUNDERGROUND_API || 'https://brightonunderground.com/api/gigs',
     }
   },
   
@@ -27,9 +24,7 @@ const config = {
 function validateConfig() {
   const required = [
     'DISCORD_TOKEN', 
-    'DISCORD_CHANNEL_ID', 
-    'SOURCE_RIVALCULTS_URL',
-    'SOURCE_BRIGHTONGIGS_JSON'
+    'DISCORD_CHANNEL_ID'
   ];
   const missing = required.filter(key => !process.env[key]);
   

@@ -3,6 +3,7 @@ const cron = require('node-cron');
 const { config } = require('./config');
 const GigParser = require('./gigParser');
 const DiscordFormatter = require('./discordFormatter');
+const DateUtils = require('./dateUtils');
 
 class BrightonHoveBot {
   constructor() {
@@ -118,18 +119,36 @@ class BrightonHoveBot {
 
   async handleGigsCommand(message) {
     try {
-      const loadingMessage = await message.reply('🔍 Fetching this week\'s gigs...');
+      // Parse the command arguments
+      const args = message.content.slice(5).trim().split(/\s+/); // Remove "!gigs" and split remaining args
+      const dateFilter = DateUtils.parseGigsCommandDate(args.length > 0 ? args : null);
       
-      const gigData = await this.gigParser.getCurrentWeekGigs({ fromToday: true });
+      if (dateFilter === null) {
+        await message.reply('❌ I couldn\'t understand that date format. Try:\n• `!gigs` - this week from today\n• `!gigs today` - today\'s gigs\n• `!gigs monday` - next Monday\n• `!gigs 25th jan` - specific date');
+        return;
+      }
+
+      const loadingMessage = await message.reply(
+        dateFilter.type === 'day' 
+          ? `🔍 Fetching gigs for ${dateFilter.description}...`
+          : '🔍 Fetching this week\'s gigs...'
+      );
+      
+      const gigData = await this.gigParser.getGigsByDate(dateFilter);
       
       if (gigData.success) {
-        const embeds = this.formatter.formatWeeklyGigSummary(gigData);
+        const embeds = dateFilter.type === 'day' 
+          ? this.formatter.formatDayGigSummary(gigData, dateFilter)
+          : this.formatter.formatWeeklyGigSummary(gigData);
         
         // Edit the original message with the first embed
         if (embeds.length > 0) {
           await loadingMessage.edit({ content: '', embeds: [embeds.shift()] });
         } else {
-          await loadingMessage.edit({ content: 'No gigs found for the upcoming week.', embeds: [] });
+          const noGigsMessage = dateFilter.type === 'day' 
+            ? `No gigs found for ${dateFilter.description}.`
+            : 'No gigs found for the upcoming week.';
+          await loadingMessage.edit({ content: noGigsMessage, embeds: [] });
           return;
         }
         
