@@ -21,8 +21,11 @@ This is a Node.js Discord bot that aggregates weekly gig listings from Brighton 
 - `docker-compose down` - Stop and remove containers
 
 **Testing the Bot:**
-- Use `!gigs` command in Discord to manually trigger current week's gig summary
-- Bot responds to DMs with "Have you seen Dan Lester?" (easter egg)
+- `!gigs` - current week's gigs from today onward
+- `!gigs today` - today's gigs only
+- `!gigs monday` (or any weekday) - that day's gigs
+- `!gigs 25th jan` / `!gigs 2026-01-25` - specific date
+- Bot responds to DMs (without a `!gigs` prefix) with "Have you seen Dan Lester?" (easter egg)
 
 ## Architecture
 
@@ -30,10 +33,11 @@ This is a Node.js Discord bot that aggregates weekly gig listings from Brighton 
 - `BrightonHoveBot` (bot.js) - Main Discord bot controller with event handling
 - `GigParser` (gigParser.js) - JSON API fetching and data processing
 - `DiscordFormatter` (discordFormatter.js) - Message formatting and embed creation
+- `DateUtils` (dateUtils.js) - Parses `!gigs` command date arguments (today, weekday names, specific dates)
 - `config.js` - Environment variable validation and configuration management
 
 **Data Source:**
-- Single JSON API from brightonunderground.com/api/gigs
+- Single JSON API (endpoint defined in `src/config.js`)
 - Data format: `{"gigs": [{"id", "act", "date", "venue", "ticket_link"}]}`
 - Data is filtered by current week
 
@@ -51,7 +55,7 @@ This is a Node.js Discord bot that aggregates weekly gig listings from Brighton 
 - `DISCORD_CHANNEL_ID` - Target channel ID for automated posts
 
 **Optional Configuration:**
-- `SOURCE_BRIGHTONUNDERGROUND_API` - API endpoint (default: `https://brightonunderground.com/api/gigs`)
+- `SOURCE_BRIGHTONUNDERGROUND_API` - API endpoint override (default defined in `src/config.js`)
 - `SCHEDULE_CRON` - Custom cron schedule (default: `0 12 * * 1`)
 - `TZ` - Timezone setting (default: `Europe/London`)
 - `DEBUG` - Enable debug logging (default: `false`)
@@ -79,7 +83,7 @@ Copy `.env.example` to `.env` and configure before running.
 ## Development Notes
 
 - Node.js 22.14+ required
-- Uses ES modules syntax throughout
+- Uses CommonJS module syntax (`require` / `module.exports`)
 - Docker containerization with non-root user for security
 - Scheduled posting uses node-cron with timezone support
 - Simple JSON API integration with retry logic

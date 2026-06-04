@@ -5,10 +5,10 @@ A Discord bot that automatically scans a collection website for gigs across mult
 ## Features
 
 - 🎵 **Weekly Gig Summaries**: Automatically posts formatted summaries every Monday at midday
-- 📅 **Smart Date Parsing**: Handles various date formats and automatically determines years
+- 📅 **Smart Date Parsing**: Handles `YYYY-MM-DD` dates from the API and flexible `!gigs` command date arguments
 - 🐳 **Docker Ready**: Fully containerized with Docker and docker-compose support
 - ⏰ **Configurable Scheduling**: Customizable cron-based posting schedule
-- 🔍 **HTML Table Parsing**: Robust parsing of Squarespace and similar table structures
+- 🔌 **JSON API Source**: Pulls structured gig data from a configurable JSON endpoint
 
 ## Setup
 
@@ -80,10 +80,6 @@ Edit your `.env` file with the following required variables:
 DISCORD_TOKEN=your_discord_bot_token_here
 DISCORD_CHANNEL_ID=your_channel_id_here
 
-# Website Configuration
-VENUE_WEBSITE_URL=https://example.squarespace.com/events
-VENUE_NAME=Brighton & Hove Events
-
 # Optional: Scheduling Configuration (cron format)
 SCHEDULE_CRON=0 12 * * 1  # Every Monday at 12:00 PM
 TZ=Europe/London
@@ -100,8 +96,7 @@ DEBUG=false
 |----------|----------|---------|-------------|
 | `DISCORD_TOKEN` | Yes | - | Your Discord bot token |
 | `DISCORD_CHANNEL_ID` | Yes | - | Channel ID where gigs will be posted |
-| `VENUE_WEBSITE_URL` | Yes | - | URL of the website to scan for gigs |
-| `VENUE_NAME` | No | Brighton Venue | Name to display in embeds |
+| `SOURCE_BRIGHTONUNDERGROUND_API` | No | None | Gig source API endpoint |
 | `SCHEDULE_CRON` | No | `0 12 * * 1` | Cron schedule for automatic posts |
 | `TZ` | No | Europe/London | Timezone for scheduling |
 | `DEBUG` | No | false | Enable debug logging |
@@ -113,26 +108,32 @@ DEBUG=false
 - `0 12 * * 0` - Every Sunday at 12:00 PM
 - `0 18 * * 5` - Every Friday at 6:00 PM
 
-## Expected Website Format
+## Expected API Format
 
-The bot expects HTML tables with the following structure:
+The bot consumes JSON from `SOURCE_BRIGHTONUNDERGROUND_API` in the following shape:
 
-```html
-<table>
-  <tr>
-    <th>Date</th>
-    <th>Title</th>
-    <th>Location</th>
-    <th>Link</th>
-  </tr>
-  <tr>
-    <td>27 May</td>
-    <td>Artist Name, Support Acts</td>
-    <td>Venue Name</td>
-    <td><a href="...">Details</a></td>
-  </tr>
-</table>
+```json
+{
+  "gigs": [
+    {
+      "id": 123,
+      "act": "Artist Name, Support Acts",
+      "date": "2026-05-27",
+      "venue": "Venue Name",
+      "ticket_link": "https://example.com/tickets/123"
+    }
+  ]
+}
 ```
+
+Dates are parsed strictly as `YYYY-MM-DD`.
+
+## Commands
+
+- `!gigs` — gigs for the rest of this week (from today)
+- `!gigs today` — today's gigs
+- `!gigs monday` (or any weekday) — that day's gigs
+- `!gigs 25th jan` / `!gigs 2026-01-25` — specific date
 
 ## Docker Usage
 
@@ -170,10 +171,11 @@ docker-compose up -d --build
 
 ```
 src/
-├── index.js          # Main entry point
-├── config.js         # Configuration management
-├── bot.js            # Discord bot class
-├── gigParser.js      # Website scraping and parsing
+├── index.js            # Main entry point
+├── config.js           # Configuration management
+├── bot.js              # Discord bot class
+├── gigParser.js        # JSON API fetching and gig parsing
+├── dateUtils.js        # !gigs command date parsing helpers
 └── discordFormatter.js # Message formatting
 ```
 
@@ -194,7 +196,7 @@ npm start
 
 1. **New parsing logic**: Modify `src/gigParser.js`
 2. **New Discord formatting**: Modify `src/discordFormatter.js`
-3. **New commands**: Add to `src/bot.js`
+3. **New commands or date arguments**: Update `src/bot.js` and `src/dateUtils.js`
 4. **Configuration**: Add to `src/config.js` and `.env.example`
 
 ## Troubleshooting
@@ -202,7 +204,7 @@ npm start
 ### Common Issues
 
 1. **Bot not responding**: Check token and permissions
-2. **No gigs found**: Verify website URL and HTML structure
+2. **No gigs found**: Verify the API endpoint is reachable and returns the expected JSON shape
 3. **Scheduling not working**: Check cron format and timezone
 4. **Docker issues**: Ensure `.env` file exists and has correct permissions
 
@@ -215,8 +217,8 @@ DEBUG=true
 ```
 
 This will show additional information about:
-- Website fetching
-- HTML parsing
+- API fetching and retries
+- Gig parsing
 - Command execution
 - Scheduling
 
