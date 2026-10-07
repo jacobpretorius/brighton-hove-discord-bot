@@ -1,4 +1,4 @@
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, escapeMarkdown } = require('discord.js');
 const moment = require('moment');
 const { config } = require('./config');
 
@@ -111,8 +111,8 @@ class DiscordFormatter {
 
   formatGigsForDate(gigs) {
     return gigs.map(gig => {
-      const artist = `**${gig.title}**`;
-      const venue = gig.location;
+      const artist = `**${escapeMarkdown(gig.title, { maskedLink: true })}**`;
+      const venue = escapeMarkdown(gig.location, { maskedLink: true });
       const link = gig.link ? `[link](${gig.link})` : '';
       
       if (link) {
@@ -225,8 +225,8 @@ class DiscordFormatter {
     return gigs.map((gig, index) => {
       const number = index + 1;
       const date = gig.dateString;
-      const venue = gig.location;
-      const title = gig.title;
+      const venue = escapeMarkdown(gig.location, { maskedLink: true });
+      const title = escapeMarkdown(gig.title, { maskedLink: true });
       const link = gig.link ? ` • [link](${gig.link})` : '';
       
       return `**${number}.** ${date}\n${venue}: ${title}${link}`;
@@ -263,4 +263,4 @@ class DiscordFormatter {
   }
 }
 
-module.exports = DiscordFormatter; 
+module.exports = DiscordFormatter;

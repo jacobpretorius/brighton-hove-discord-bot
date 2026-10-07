@@ -1,5 +1,6 @@
 const axios = require('axios');
 const moment = require('moment');
+const { decodeHTML } = require('entities');
 const { config } = require('./config');
 
 class GigParser {
@@ -75,8 +76,8 @@ class GigParser {
       return {
         date: gigDate,
         dateString: gigDate.format('dddd, MMMM Do'),
-        title: title.replace(/\s+/g, ' ').trim(),
-        location: location.replace(/\s+/g, ' ').trim(),
+        title: decodeHTML(title).replace(/\s+/g, ' ').trim(),
+        location: decodeHTML(location).replace(/\s+/g, ' ').trim(),
         link: link || '',
         rawDate: dateString,
       };
