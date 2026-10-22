@@ -1,4 +1,4 @@
-FROM node:22.14-alpine
+FROM node:24.22.1-alpine
 
 # Set working directory
 WORKDIR /app
@@ -29,4 +29,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 EXPOSE 3000
 
 # Start the application
-CMD ["npm", "start"] 
+CMD ["npm", "start"]
