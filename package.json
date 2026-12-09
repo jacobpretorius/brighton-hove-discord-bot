@@ -18,7 +18,7 @@
     "discord.js": "^14.19.3",
     "axios": "^1.9.0",
     "cheerio": "^1.0.0",
-    "node-cron": "^4.0.7",
+    "node-cron": "^4.6.0",
     "moment": "^2.30.1",
     "dotenv": "^16.5.0"
   },

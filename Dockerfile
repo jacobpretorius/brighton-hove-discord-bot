@@ -1,4 +1,4 @@
-FROM node:24.22.1-alpine
+FROM node:26.14.0-alpine
 
 # Set working directory
 WORKDIR /app
@@ -11,7 +11,7 @@ RUN addgroup -g 1001 -S nodejs && \
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci --only=production && \
+RUN npm ci --omit=dev && \
     npm cache clean --force
 
 # Copy source code

@@ -16,6 +16,8 @@ const config = {
     cron: process.env.SCHEDULE_CRON || '0 12 * * 1',
     timezone: process.env.TZ || 'Europe/London',
   },
+
+  krillionWebhookUrl: process.env.KRILLION_WEBHOOK_URL,
   
   debug: process.env.DEBUG === 'true',
 };
@@ -35,4 +37,4 @@ function validateConfig() {
   }
 }
 
-module.exports = { config, validateConfig }; 
+module.exports = { config, validateConfig };

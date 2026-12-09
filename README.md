@@ -80,6 +80,9 @@ Edit your `.env` file with the following required variables:
 DISCORD_TOKEN=your_discord_bot_token_here
 DISCORD_CHANNEL_ID=your_channel_id_here
 
+# Optional Discord webhook for the daily 9 a.m. Krillion reminder
+KRILLION_WEBHOOK_URL=
+
 # Optional: Scheduling Configuration (cron format)
 SCHEDULE_CRON=0 12 * * 1  # Every Monday at 12:00 PM
 TZ=Europe/London
@@ -96,6 +99,7 @@ DEBUG=false
 |----------|----------|---------|-------------|
 | `DISCORD_TOKEN` | Yes | - | Your Discord bot token |
 | `DISCORD_CHANNEL_ID` | Yes | - | Channel ID where gigs will be posted |
+| `KRILLION_WEBHOOK_URL` | No | - | Discord webhook URL for the daily 9 a.m. Krillion reminder. Docker Compose uses Europe/London. |
 | `SOURCE_BRIGHTONUNDERGROUND_API` | No | None | Gig source API endpoint |
 | `SCHEDULE_CRON` | No | `0 12 * * 1` | Cron schedule for automatic posts |
 | `TZ` | No | Europe/London | Timezone for scheduling |

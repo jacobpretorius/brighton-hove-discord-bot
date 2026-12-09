@@ -23,6 +23,7 @@ class BrightonHoveBot {
     this.gigParser = new GigParser();
     this.formatter = new DiscordFormatter();
     this.isReady = false;
+    this.krillionReminderTask = null;
     
     this.setupEventHandlers();
   }
@@ -85,6 +86,26 @@ class BrightonHoveBot {
     });
 
     console.log(`📅 Next scheduled post: ${config.schedule.cron}`);
+  }
+
+  async postKrillionReminder() {
+    try {
+      const response = await fetch(config.krillionWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: "🦐 **Today's Krillion dive is live!** Click </launch:1234567890123456789> to play.",
+        }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      if (!response.ok) {
+        console.error(`❌ Krillion reminder failed (HTTP ${response.status})`);
+      }
+    } catch (error) {
+      console.error('❌ Krillion reminder request failed:', error.name);
+    }
   }
 
   async postWeeklyGigs() {
@@ -169,6 +190,13 @@ class BrightonHoveBot {
   async start() {
     try {
       await this.client.login(config.discord.token);
+
+      if (config.krillionWebhookUrl) {
+        this.krillionReminderTask = cron.schedule('0 9 * * *', () => this.postKrillionReminder(), {
+          timezone: config.schedule.timezone,
+        });
+        console.log(`📅 Krillion reminder scheduled daily at 09:00 (${config.schedule.timezone})`);
+      }
     } catch (error) {
       console.error('❌ Failed to start bot:', error);
       process.exit(1);
@@ -177,8 +205,9 @@ class BrightonHoveBot {
 
   async stop() {
     console.log('🛑 Shutting down bot...');
+    this.krillionReminderTask?.destroy();
     this.client.destroy();
   }
 }
 
-module.exports = BrightonHoveBot; 
+module.exports = BrightonHoveBot;
