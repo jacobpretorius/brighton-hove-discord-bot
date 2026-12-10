@@ -17,7 +17,10 @@ const config = {
     timezone: process.env.TZ || 'Europe/London',
   },
 
-  krillionWebhookUrl: process.env.KRILLION_WEBHOOK_URL,
+  krillion: {
+    webhookUrl: process.env.KRILLION_WEBHOOK_URL,
+    launchCommandId: process.env.KRILLION_LAUNCH_COMMAND_ID || '1552540741631352883',
+  },
   
   debug: process.env.DEBUG === 'true',
 };

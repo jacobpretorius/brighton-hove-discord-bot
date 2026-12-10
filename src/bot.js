@@ -89,12 +89,16 @@ class BrightonHoveBot {
   }
 
   async postKrillionReminder() {
+    // Discord only renders a clickable command mention when the ID matches a real command.
+    const { launchCommandId } = config.krillion;
+    const launch = /^\d{17,20}$/.test(launchCommandId ?? '') ? `</launch:${launchCommandId}>` : '`/launch`';
+
     try {
-      const response = await fetch(config.krillionWebhookUrl, {
+      const response = await fetch(config.krillion.webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          content: "🦐 **Today's Krillion dive is live!** Click </launch:1234567890123456789> to play.",
+          content: `🦐 **Today's Krillion dive is live!** Click ${launch} to play.`,
         }),
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
@@ -191,7 +195,7 @@ class BrightonHoveBot {
     try {
       await this.client.login(config.discord.token);
 
-      if (config.krillionWebhookUrl) {
+      if (config.krillion.webhookUrl) {
         this.krillionReminderTask = cron.schedule('0 9 * * *', () => this.postKrillionReminder(), {
           timezone: config.schedule.timezone,
         });
