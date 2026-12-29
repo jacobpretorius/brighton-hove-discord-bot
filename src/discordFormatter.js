@@ -1,98 +1,122 @@
-const { EmbedBuilder, escapeMarkdown } = require('discord.js');
+const { ComponentType, EmbedBuilder, MessageFlags, escapeMarkdown } = require('discord.js');
 const moment = require('moment');
-const { config } = require('./config');
+
+const COLLAPSIBLE_COMPONENT = 24; // Discord API component type, supported through raw JSON.
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_GIG_MESSAGES = 3;
+const EXPAND_LABEL = 'Show gigs';
+const GIG_SOURCE = 'Source: [brightonunderground.com](https://brightonunderground.com/)';
 
 class DiscordFormatter {
-  constructor() {
-    this.maxFieldLength = 1024;
-    this.maxDescriptionLength = 4096;
-    this.maxFieldsPerEmbed = 25;
-    this.maxEmbedSize = 5000; // Leave a small buffer
+  formatWeeklyGigSummary({ gigs, weekRange }) {
+    const title = "🎵 This Week's Gigs in Brighton & Hove";
+    const count = `Found **${gigs.length}** ${gigs.length === 1 ? 'gig' : 'gigs'} this week`;
+    const heading = `${title}\n**Week of ${weekRange.start} - ${weekRange.end}**\n${count}\n${GIG_SOURCE}`;
+    return this.formatGigMessages(heading, gigs);
   }
 
-  formatWeeklyGigSummary(gigData) {
-    const { gigs, weekRange, totalFound } = gigData;
-    
-    if (gigs.length === 0) {
-      return this.createNoGigsEmbed(weekRange);
-    }
+  formatDayGigSummary({ gigs, dateDescription }) {
+    const title = '🎵 Gigs in Brighton & Hove';
+    const day = dateDescription === 'today' ? 'Today' : dateDescription;
+    const count = `Found **${gigs.length}** ${gigs.length === 1 ? 'gig' : 'gigs'} for this day`;
+    const heading = `${title}\n**${day}**\n${count}\n${GIG_SOURCE}`;
+    return this.formatGigMessages(heading, gigs);
+  }
 
-    const gigsByDate = this.groupGigsByDate(gigs);
-    const embeds = [];
-
-    // Create a main summary embed
-    const summaryEmbed = new EmbedBuilder()
-      .setTitle('🎵 This Week\'s Gigs in Brighton & Hove')
-      .setDescription(this.createWeekSummaryDescription(weekRange, gigs.length, totalFound))
-      .setColor(0x5865F2)
-      .setTimestamp();
-    
-    embeds.push(summaryEmbed);
-
-    // Create one embed for each day
-    Object.keys(gigsByDate).forEach(dateKey => {
-      const dateGigs = gigsByDate[dateKey];
-      const dayEmbed = new EmbedBuilder()
-        .setTitle(`📅 ${dateGigs[0].dateString}`)
-        .setColor(0x5865F2)
-        .setDescription(this.formatGigsForDate(dateGigs));
-      
-      embeds.push(dayEmbed);
+  formatGigMessages(heading, gigs) {
+    const groups = this.groupGigsByDate(gigs);
+    const days = Object.keys(groups).sort().map(date => {
+      const dayGigs = groups[date];
+      return {
+        date: dayGigs[0].date,
+        heading: `**📅 ${dayGigs[0].dateString}**`,
+        lines: dayGigs.map(gig => this.formatGig(gig)),
+      };
     });
-    
-    return embeds;
-  }
 
-  formatDayGigSummary(gigData, dateFilter) {
-    const { gigs, totalFound, dateDescription } = gigData;
-    
-    if (gigs.length === 0) {
-      return this.createNoDayGigsEmbed(dateDescription);
+    let { pages, shown } = this.paginateGigs(heading, days);
+    if (shown < gigs.length) {
+      heading += '\nSome listings were omitted. See the source for the full list.';
+      ({ pages } = this.paginateGigs(heading, days));
     }
 
-    const embeds = [];
+    return pages.map(({ sections }, index) => {
+      const components = [{
+        type: ComponentType.TextDisplay,
+        content: index === 0 ? heading : this.formatPageDateRange(sections),
+      }];
 
-    // Create a main summary embed for the specific day
-    const summaryEmbed = new EmbedBuilder()
-      .setTitle(`🎵 ${dateDescription} Gigs in Brighton & Hove`)
-      .setDescription(this.createDaySummaryDescription(dateDescription, gigs.length, totalFound))
-      .setColor(0x5865F2)
-      .setTimestamp();
+      if (sections.length) {
+        components.push({
+          type: COLLAPSIBLE_COMPONENT,
+          items: [{
+            label: EXPAND_LABEL,
+            expanded: false,
+            components: sections.map(({ heading, lines }) => ({
+              type: ComponentType.TextDisplay,
+              content: [heading, ...lines].join('\n'),
+            })),
+          }],
+        });
+      }
 
-    // If there are gigs, format them with length checking
-    if (gigs.length > 0) {
-      const gigsDescription = this.formatGigsForDate(gigs);
-      
-      // Check if the description exceeds Discord's field value limit
-      if (gigsDescription.length <= this.maxFieldLength) {
-        summaryEmbed.addFields([
-          { name: '🎪 Gigs', value: gigsDescription, inline: false }
-        ]);
-      } else {
-        // Split into multiple embeds if too long
-        const gigParts = this.splitFieldValue(gigsDescription);
-        
-        // Add first part to summary embed
-        summaryEmbed.addFields([
-          { name: '🎪 Gigs', value: gigParts[0], inline: false }
-        ]);
-        
-        // Create additional embeds for remaining parts
-        for (let i = 1; i < gigParts.length; i++) {
-          const additionalEmbed = new EmbedBuilder()
-            .setTitle(`🎵 ${dateDescription} Gigs (continued)`)
-            .setColor(0x5865F2)
-            .addFields([
-              { name: '🎪 More Gigs', value: gigParts[i], inline: false }
-            ]);
-          embeds.push(additionalEmbed);
+      return { flags: MessageFlags.IsComponentsV2, components, allowedMentions: { parse: [] } };
+    });
+  }
+
+  paginateGigs(heading, days) {
+    const dayNameLength = days.reduce((max, day) => Math.max(max, day.date.format('ddd').length), 0);
+    const continuationHeadingLength = '** - **'.length + 2 * dayNameLength;
+    const continuationBudget = MAX_MESSAGE_LENGTH - continuationHeadingLength - EXPAND_LABEL.length;
+    const pages = [{ sections: [], remaining: MAX_MESSAGE_LENGTH - heading.length - EXPAND_LABEL.length }];
+    let page = pages[0];
+    let shown = 0;
+
+    const startPage = () => {
+      page = { sections: [], remaining: continuationBudget };
+      pages.push(page);
+    };
+
+    for (const day of days) {
+      const dayLength = day.lines.reduce((length, line) => length + line.length + 1, day.heading.length);
+      // Move a whole day to the next page when it fits there.
+      if (page.sections.length && dayLength > page.remaining && dayLength <= continuationBudget
+        && pages.length < MAX_GIG_MESSAGES) {
+        startPage();
+      }
+
+      let section;
+      for (const line of day.lines) {
+        const rowLength = line.length + 1;
+        if (day.heading.length + rowLength > continuationBudget) continue;
+
+        if ((section ? 0 : day.heading.length) + rowLength > page.remaining) {
+          if (pages.length === MAX_GIG_MESSAGES) continue;
+          startPage();
+          section = undefined;
         }
+
+        if (!section) {
+          section = { date: day.date, heading: day.heading, lines: [] };
+          page.sections.push(section);
+          page.remaining -= section.heading.length;
+        }
+
+        section.lines.push(line);
+        page.remaining -= rowLength;
+        shown++;
       }
     }
-    
-    embeds.unshift(summaryEmbed);
-    
-    return embeds;
+
+    return { pages, shown };
+  }
+
+  formatPageDateRange(sections) {
+    const firstDate = sections[0].date;
+    const lastDate = sections.at(-1).date;
+    return firstDate.isSame(lastDate, 'day')
+      ? `**${firstDate.format('ddd')}**`
+      : `**${firstDate.format('ddd')} - ${lastDate.format('ddd')}**`;
   }
 
   groupGigsByDate(gigs) {
@@ -109,68 +133,10 @@ class DiscordFormatter {
     return grouped;
   }
 
-  formatGigsForDate(gigs) {
-    return gigs.map(gig => {
-      const artist = `**${escapeMarkdown(gig.title, { maskedLink: true })}**`;
-      const venue = escapeMarkdown(gig.location, { maskedLink: true });
-      const link = gig.link ? `[link](${gig.link})` : '';
-      
-      if (link) {
-        return `${artist} at ${venue} • ${link}`;
-      } else {
-        return `${artist} at ${venue}`;
-      }
-    }).join('\n');
-  }
-
-  createWeekSummaryDescription(weekRange, currentWeekCount, totalFound) {
-    const weekText = `**Week of ${weekRange.start} - ${weekRange.end}**`;
-    const countText = `Found **${currentWeekCount}** gigs this week`;
-    const sourceText = `Source: [brightonunderground.com](https://brightonunderground.com)`;
-    
-    let description = `${weekText}\n${countText}\n${sourceText}`;
-    
-    return description;
-  }
-
-  createDaySummaryDescription(dateDescription, gigCount, totalFound) {
-    const dayText = `**${dateDescription}**`;
-    const countText = gigCount === 1 
-      ? `Found **${gigCount}** gig for this day`
-      : `Found **${gigCount}** gigs for this day`;
-    const sourceText = `Source: [brightonunderground.com](https://brightonunderground.com)`;
-    
-    let description = `${dayText}\n${countText}\n${sourceText}`;
-    
-    return description;
-  }
-
-  createNoGigsEmbed(weekRange) {
-    const embed = new EmbedBuilder()
-      .setTitle('🎵 This Week\'s Gigs in Brighton & Hove')
-      .setDescription(`**Week of ${weekRange.start} - ${weekRange.end}**\n\nNo gigs found for this week. Check back later!`)
-      .setColor(0x99AAB5)
-      .setTimestamp()
-      .setFooter({ 
-        text: 'Last updated',
-        iconURL: 'https://cdn.discordapp.com/embed/avatars/0.png'
-      });
-
-    return [embed];
-  }
-
-  createNoDayGigsEmbed(dateDescription) {
-    const embed = new EmbedBuilder()
-      .setTitle(`🎵 ${dateDescription} Gigs in Brighton & Hove`)
-      .setDescription(`**${dateDescription}**\n\nNo gigs found for this day. Check back later!`)
-      .setColor(0x99AAB5)
-      .setTimestamp()
-      .setFooter({ 
-        text: 'Last updated',
-        iconURL: 'https://cdn.discordapp.com/embed/avatars/0.png'
-      });
-
-    return [embed];
+  formatGig(gig) {
+    const artist = escapeMarkdown(gig.title, { maskedLink: true });
+    const venue = escapeMarkdown(gig.location, { maskedLink: true });
+    return `**${artist}** at ${venue}`;
   }
 
   createErrorEmbed(error) {
@@ -231,35 +197,6 @@ class DiscordFormatter {
       
       return `**${number}.** ${date}\n${venue}: ${title}${link}`;
     }).join('\n\n');
-  }
-
-  splitFieldValue(fieldValue) {
-    const lines = fieldValue.split('\n');
-    const parts = [];
-    let currentPart = '';
-    
-    for (const line of lines) {
-      // Check if adding this line would exceed the limit
-      const testLength = currentPart.length + (currentPart ? 1 : 0) + line.length; // +1 for newline
-      
-      if (testLength <= this.maxFieldLength) {
-        if (currentPart) currentPart += '\n';
-        currentPart += line;
-      } else {
-        // Save current part and start a new one
-        if (currentPart) {
-          parts.push(currentPart);
-        }
-        currentPart = line;
-      }
-    }
-    
-    // Add the last part
-    if (currentPart) {
-      parts.push(currentPart);
-    }
-    
-    return parts;
   }
 }
 

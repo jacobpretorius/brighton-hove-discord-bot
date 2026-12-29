@@ -1,9 +1,19 @@
-const { Client, GatewayIntentBits, Partials } = require('discord.js');
+const {
+  Client, Events, GatewayIntentBits, InteractionContextType, MessageFlags, Partials, Routes, SlashCommandBuilder,
+} = require('discord.js');
 const cron = require('node-cron');
 const { config } = require('./config');
 const GigParser = require('./gigParser');
 const DiscordFormatter = require('./discordFormatter');
 const DateUtils = require('./dateUtils');
+
+const gigsSlashCommand = new SlashCommandBuilder()
+  .setName('gigs')
+  .setDescription('Find gigs in Brighton & Hove for this week or a specific day')
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM)
+  .addStringOption(option => option
+    .setName('date')
+    .setDescription('Optional: today, a weekday, or a date such as 25th Jan or 2027-01-25'));
 
 class BrightonHoveBot {
   constructor() {
@@ -29,12 +39,29 @@ class BrightonHoveBot {
   }
 
   setupEventHandlers() {
-    this.client.once('ready', () => {
+    this.client.once(Events.ClientReady, async () => {
       console.log(`✅ Bot is ready! Logged in as ${this.client.user.tag}`);
       console.log(`🎯 Monitoring channel: ${config.discord.channelId}`);
       console.log(`📅 Scheduled to post: ${config.schedule.cron} (${config.schedule.timezone})`);
       this.isReady = true;
       this.setupScheduledPosting();
+
+      try {
+        await this.client.application.commands.create(gigsSlashCommand);
+        console.log('✅ Registered /gigs');
+      } catch (error) {
+        console.error('❌ Could not register /gigs:', error);
+      }
+    });
+
+    this.client.on(Events.InteractionCreate, async (interaction) => {
+      if (!interaction.isChatInputCommand() || interaction.commandName !== gigsSlashCommand.name) return;
+
+      try {
+        await this.handleGigsInteraction(interaction);
+      } catch (error) {
+        console.error('Error responding to /gigs:', error);
+      }
     });
 
     this.client.on('messageCreate', async (message) => {
@@ -121,9 +148,9 @@ class BrightonHoveBot {
       const gigData = await this.gigParser.getCurrentWeekGigs();
       
       if (gigData.success) {
-        const embeds = this.formatter.formatWeeklyGigSummary(gigData);
-        for (const embed of embeds) {
-          await channel.send({ embeds: [embed] });
+        const messages = this.formatter.formatWeeklyGigSummary(gigData);
+        for (const payload of messages) {
+          await channel.send(payload);
         }
         
         console.log(`✅ Posted weekly gigs summary (${gigData.gigs.length} gigs found)`);
@@ -141,8 +168,8 @@ class BrightonHoveBot {
   async handleGigsCommand(message) {
     try {
       // Parse the command arguments
-      const args = message.content.slice(5).trim().split(/\s+/); // Remove "!gigs" and split remaining args
-      const dateFilter = DateUtils.parseGigsCommandDate(args.length > 0 ? args : null);
+      const args = message.content.slice(5).trim();
+      const dateFilter = DateUtils.parseGigsCommandDate(args ? args.split(/\s+/) : []);
       
       if (dateFilter === null) {
         await message.reply('❌ I couldn\'t understand that date format. Try:\n• `!gigs` - this week from today\n• `!gigs today` - today\'s gigs\n• `!gigs monday` - next Monday\n• `!gigs 25th jan` - specific date');
@@ -155,35 +182,66 @@ class BrightonHoveBot {
           : '🔍 Fetching this week\'s gigs...'
       );
       
-      const gigData = await this.gigParser.getGigsByDate(dateFilter);
-      
-      if (gigData.success) {
-        const embeds = dateFilter.type === 'day' 
-          ? this.formatter.formatDayGigSummary(gigData, dateFilter)
-          : this.formatter.formatWeeklyGigSummary(gigData);
-        
-        // Edit the original message with the first embed
-        if (embeds.length > 0) {
-          await loadingMessage.edit({ content: '', embeds: [embeds.shift()] });
-        } else {
-          const noGigsMessage = dateFilter.type === 'day' 
-            ? `No gigs found for ${dateFilter.description}.`
-            : 'No gigs found for the upcoming week.';
-          await loadingMessage.edit({ content: noGigsMessage, embeds: [] });
-          return;
-        }
-        
-        // Send the rest of the embeds as separate messages
-        for (const embed of embeds) {
-          await message.channel.send({ embeds: [embed] });
+      const [first, ...rest] = await this.getGigCommandMessages(dateFilter);
+
+      if (first.components) {
+        // Discord requires null when clearing content, but discord.js 14.19 serializes it as ''.
+        await this.client.rest.patch(Routes.channelMessage(loadingMessage.channelId, loadingMessage.id), {
+          body: {
+            content: null,
+            flags: first.flags,
+            components: first.components,
+            allowed_mentions: first.allowedMentions,
+          },
+        });
+
+        for (const payload of rest) {
+          await message.channel.send(payload);
         }
       } else {
-        const errorEmbeds = this.formatter.createErrorEmbed(gigData.error);
-        await loadingMessage.edit({ content: '', embeds: errorEmbeds });
+        await loadingMessage.edit({ content: '', ...first });
       }
     } catch (error) {
       console.error('Error handling gigs command:', error);
       await message.reply('❌ Sorry, something went wrong while fetching the gigs.');
+    }
+  }
+
+  async getGigCommandMessages(dateFilter) {
+    const gigData = await this.gigParser.getGigsByDate(dateFilter);
+    if (!gigData.success) return [{ embeds: this.formatter.createErrorEmbed(gigData.error) }];
+
+    return dateFilter.type === 'day'
+      ? this.formatter.formatDayGigSummary(gigData)
+      : this.formatter.formatWeeklyGigSummary(gigData);
+  }
+
+  async handleGigsInteraction(interaction) {
+    const args = interaction.options.getString('date')?.trim();
+    const dateFilter = DateUtils.parseGigsCommandDate(args ? args.split(/\s+/) : []);
+    if (!dateFilter) {
+      await interaction.reply({
+        content: '❌ I couldn\'t understand that date. Try `today`, `monday`, `25th jan`, or `2027-01-25`.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    await interaction.deferReply();
+    try {
+      const [first, ...rest] = await this.getGigCommandMessages(dateFilter);
+      await interaction.editReply(first);
+      for (const payload of rest) {
+        await interaction.followUp(payload);
+      }
+    } catch (error) {
+      console.error('Error handling /gigs:', error);
+      const content = '❌ Sorry, something went wrong while fetching the gigs.';
+      if (interaction.replied) {
+        await interaction.followUp({ content });
+      } else {
+        await interaction.editReply({ content });
+      }
     }
   }
 

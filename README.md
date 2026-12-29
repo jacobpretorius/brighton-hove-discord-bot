@@ -14,7 +14,7 @@ A Discord bot that automatically scans a collection website for gigs across mult
 
 ### Prerequisites
 
-- Node.js 22.14 or later
+- Node.js LTS
 - A Discord bot token
 - A Discord server and channel ID where the bot will post
 
@@ -133,6 +133,8 @@ The bot consumes JSON from `SOURCE_BRIGHTONUNDERGROUND_API` in the following sha
 Dates are parsed strictly as `YYYY-MM-DD`.
 
 ## Commands
+
+The bot registers `/gigs` globally on startup. Run `/gigs` for the rest of this week or use the optional `date` field with the same formats as `!gigs`.
 
 - `!gigs` — gigs for the rest of this week (from today)
 - `!gigs today` — today's gigs
