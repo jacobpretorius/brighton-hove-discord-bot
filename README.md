@@ -82,6 +82,8 @@ DISCORD_CHANNEL_ID=your_channel_id_here
 
 # Optional Discord webhook for the daily 9 a.m. Krillion reminder
 KRILLION_WEBHOOK_URL=
+# Optional: override ID of Krillion's /launch command (default 1552540741631352883)
+# KRILLION_LAUNCH_COMMAND_ID=
 
 # Optional: Scheduling Configuration (cron format)
 SCHEDULE_CRON=0 12 * * 1  # Every Monday at 12:00 PM
@@ -100,6 +102,7 @@ DEBUG=false
 | `DISCORD_TOKEN` | Yes | - | Your Discord bot token |
 | `DISCORD_CHANNEL_ID` | Yes | - | Channel ID where gigs will be posted |
 | `KRILLION_WEBHOOK_URL` | No | - | Discord webhook URL for the daily 9 a.m. Krillion reminder. Docker Compose uses Europe/London. |
+| `KRILLION_LAUNCH_COMMAND_ID` | No | `1552540741631352883` | ID of Krillion's `/launch` command, used to make `/launch` clickable in the reminder. Update it if the command is re-registered. |
 | `SOURCE_BRIGHTONUNDERGROUND_API` | No | None | Gig source API endpoint |
 | `SCHEDULE_CRON` | No | `0 12 * * 1` | Cron schedule for automatic posts |
 | `TZ` | No | Europe/London | Timezone for scheduling |

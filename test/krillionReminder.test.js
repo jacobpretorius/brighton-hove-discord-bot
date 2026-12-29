@@ -6,12 +6,13 @@ const { config } = require('../src/config');
 test('Krillion reminder stays at 9 a.m. London time across clock changes', async (t) => {
   t.mock.method(console, 'log', () => {});
   const webhookUrl = 'https://example.com/krillion-webhook';
-  const originalWebhookUrl = config.krillionWebhookUrl;
+  const originalKrillion = { ...config.krillion };
   const originalTimezone = config.schedule.timezone;
-  config.krillionWebhookUrl = webhookUrl;
+  config.krillion.webhookUrl = webhookUrl;
+  config.krillion.launchCommandId = '1234567890123456789';
   config.schedule.timezone = 'Europe/London';
   t.after(() => {
-    config.krillionWebhookUrl = originalWebhookUrl;
+    Object.assign(config.krillion, originalKrillion);
     config.schedule.timezone = originalTimezone;
   });
 
@@ -44,4 +45,18 @@ test('Krillion reminder stays at 9 a.m. London time across clock changes', async
       content: "🦐 **Today's Krillion dive is live!** Click </launch:1234567890123456789> to play.",
     });
   }
+});
+
+test('Krillion reminder falls back to plain /launch without a command ID', async (t) => {
+  const originalKrillion = { ...config.krillion };
+  config.krillion.webhookUrl = 'https://example.com/krillion-webhook';
+  config.krillion.launchCommandId = undefined;
+  t.after(() => Object.assign(config.krillion, originalKrillion));
+
+  const send = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }));
+  await new BrightonHoveBot().postKrillionReminder();
+
+  assert.deepEqual(JSON.parse(send.mock.calls[0].arguments[1].body), {
+    content: "🦐 **Today's Krillion dive is live!** Click `/launch` to play.",
+  });
 });
