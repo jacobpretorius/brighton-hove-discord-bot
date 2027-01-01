@@ -3,14 +3,13 @@ const moment = require('moment');
 
 const COLLAPSIBLE_COMPONENT = 24; // Discord API component type, supported through raw JSON.
 const MAX_MESSAGE_LENGTH = 4000;
-const MAX_GIG_MESSAGES = 3;
 const EXPAND_LABEL = 'Show gigs';
 const GIG_SOURCE = 'Source: [brightonunderground.com](https://brightonunderground.com/)';
 
 class DiscordFormatter {
   formatWeeklyGigSummary({ gigs, weekRange }) {
     const title = "🎵 This Week's Gigs in Brighton & Hove";
-    const count = `Found **${gigs.length}** ${gigs.length === 1 ? 'gig' : 'gigs'} this week`;
+    const count = `Found ${gigs.length} ${gigs.length === 1 ? 'gig' : 'gigs'} this week`;
     const heading = `${title}\n**Week of ${weekRange.start} - ${weekRange.end}**\n${count}\n${GIG_SOURCE}`;
     return this.formatGigMessages(heading, gigs);
   }
@@ -18,7 +17,7 @@ class DiscordFormatter {
   formatDayGigSummary({ gigs, dateDescription }) {
     const title = '🎵 Gigs in Brighton & Hove';
     const day = dateDescription === 'today' ? 'Today' : dateDescription;
-    const count = `Found **${gigs.length}** ${gigs.length === 1 ? 'gig' : 'gigs'} for this day`;
+    const count = `Found ${gigs.length} ${gigs.length === 1 ? 'gig' : 'gigs'} for this day`;
     const heading = `${title}\n**${day}**\n${count}\n${GIG_SOURCE}`;
     return this.formatGigMessages(heading, gigs);
   }
@@ -30,17 +29,11 @@ class DiscordFormatter {
       return {
         date: dayGigs[0].date,
         heading: `**📅 ${dayGigs[0].dateString}**`,
-        lines: dayGigs.map(gig => this.formatGig(gig)),
+        gigs: dayGigs,
       };
     });
 
-    let { pages, shown } = this.paginateGigs(heading, days);
-    if (shown < gigs.length) {
-      heading += '\nSome listings were omitted. See the source for the full list.';
-      ({ pages } = this.paginateGigs(heading, days));
-    }
-
-    return pages.map(({ sections }, index) => {
+    return this.paginateGigs(heading, days).map(({ sections }, index) => {
       const components = [{
         type: ComponentType.TextDisplay,
         content: index === 0 ? heading : this.formatPageDateRange(sections),
@@ -70,7 +63,6 @@ class DiscordFormatter {
     const continuationBudget = MAX_MESSAGE_LENGTH - continuationHeadingLength - EXPAND_LABEL.length;
     const pages = [{ sections: [], remaining: MAX_MESSAGE_LENGTH - heading.length - EXPAND_LABEL.length }];
     let page = pages[0];
-    let shown = 0;
 
     const startPage = () => {
       page = { sections: [], remaining: continuationBudget };
@@ -78,20 +70,18 @@ class DiscordFormatter {
     };
 
     for (const day of days) {
-      const dayLength = day.lines.reduce((length, line) => length + line.length + 1, day.heading.length);
+      const maxLineLength = continuationBudget - day.heading.length - 1;
+      const lines = day.gigs.flatMap(gig => this.formatGigLines(gig, maxLineLength));
+      const dayLength = lines.reduce((length, line) => length + line.length + 1, day.heading.length);
       // Move a whole day to the next page when it fits there.
-      if (page.sections.length && dayLength > page.remaining && dayLength <= continuationBudget
-        && pages.length < MAX_GIG_MESSAGES) {
+      if (page.sections.length && dayLength > page.remaining && dayLength <= continuationBudget) {
         startPage();
       }
 
       let section;
-      for (const line of day.lines) {
+      for (const line of lines) {
         const rowLength = line.length + 1;
-        if (day.heading.length + rowLength > continuationBudget) continue;
-
         if ((section ? 0 : day.heading.length) + rowLength > page.remaining) {
-          if (pages.length === MAX_GIG_MESSAGES) continue;
           startPage();
           section = undefined;
         }
@@ -104,11 +94,10 @@ class DiscordFormatter {
 
         section.lines.push(line);
         page.remaining -= rowLength;
-        shown++;
       }
     }
 
-    return { pages, shown };
+    return pages;
   }
 
   formatPageDateRange(sections) {
@@ -133,10 +122,42 @@ class DiscordFormatter {
     return grouped;
   }
 
-  formatGig(gig) {
-    const artist = escapeMarkdown(gig.title, { maskedLink: true });
+  formatGigLines(gig, maxLength) {
+    const artist = escapeMarkdown(gig.title, {
+      maskedLink: true, heading: true, bulletedList: true, numberedList: true,
+    }).replace(/^(>{1,3}|-#)(?= )/, '\\$1');
     const venue = escapeMarkdown(gig.location, { maskedLink: true });
-    return `**${artist}** at ${venue}`;
+    const listing = `${artist} • ${venue}`;
+    const ticketLink = this.formatTicketLink(gig.link);
+    const tickets = ticketLink.length <= maxLength ? ticketLink : '';
+    const ticketSuffix = tickets ? ` - ${tickets}` : '';
+    const row = `${listing}${ticketSuffix}`;
+    if (row.length <= maxLength) return [row];
+
+    const lines = [];
+    let line = '';
+    // Keep Unicode code points and Markdown escape pairs intact at a page break.
+    for (const [token] of listing.matchAll(/\\.|./gsu)) {
+      if (line.length + token.length > maxLength) {
+        lines.push(line);
+        line = '';
+      }
+      line += token;
+    }
+    if (line.length + ticketSuffix.length <= maxLength) {
+      lines.push(`${line}${ticketSuffix}`);
+    } else {
+      lines.push(line, tickets);
+    }
+    return lines;
+  }
+
+  formatTicketLink(link) {
+    const url = URL.parse(link);
+    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return '';
+
+    const ticketUrl = url.href.replaceAll('(', '%28').replaceAll(')', '%29');
+    return `[tickets](${ticketUrl})`;
   }
 
   createErrorEmbed(error) {
